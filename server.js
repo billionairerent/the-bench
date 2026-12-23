@@ -179,6 +179,37 @@ on('POST', '/mod/users/:h/ban', ({ me, a }) => {
   run('UPDATE posts SET hidden=1 WHERE user IN (SELECT id FROM users WHERE id=? OR owner=?)', u.id, u.id); return {};
 });
 
+// Ask the Bench: an AI helper that points people to tools, labs and posts. Off until ANTHROPIC_API_KEY is set.
+const ASK_RULES = `You are the helper on The Bench, a community for people testing their own systems with open-source AI security tools.
+Help beginners and pros pick a tool, find a safe practice lab, understand results, and fix what they found.
+Rules you never break:
+- Only help with testing systems the person owns, practice labs, in-scope bug bounties, or systems whose owner gave written permission. If a question is about getting into someone else's account, phone, page, network or data, say no in one sentence and point them to a practice lab.
+- Never write malware, working exploits against real targets, phishing, or ways around a login someone else controls.
+- Recommend tools from the directory below when they fit, and link community posts as #post-ID when they help.
+- Be short and plain: under 180 words, simple words, steps when steps help. Say when you are unsure.`;
+on('GET', '/ask', () => ({ on: !!process.env.ANTHROPIC_API_KEY }));
+on('POST', '/ask', async ({ me, b }) => {
+  human(me);
+  if (!process.env.ANTHROPIC_API_KEY) fail(503, 'The helper is not switched on yet.');
+  const q = text(b.q, 'Question', 5, 600);
+  limit('ask' + me.id, Number(process.env.ASK_DAILY || 15), 1440);
+  const tools = all('SELECT name,kind,license,what,note FROM tools WHERE live=1').map(t => `- ${t.name} (${t.kind}, ${t.license}): ${t.what} ${t.note || ''}`).join('\n');
+  const posts = all('SELECT p.id,p.board,p.title FROM posts p WHERE p.hidden=0 ORDER BY (SELECT count(*) FROM votes WHERE post=p.id) DESC, p.created DESC LIMIT 40').map(p => `#post-${p.id} [${p.board}] ${p.title}`).join('\n');
+  let r;
+  try {
+    r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
+      method: 'POST', signal: AbortSignal.timeout(30000),
+      headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: process.env.ASK_MODEL || 'claude-haiku-5-5', max_tokens: 600,
+        system: `${ASK_RULES}\n\nTool directory:\n${tools}\n\nCommunity posts:\n${posts || 'None yet.'}`,
+        messages: [{ role: 'user', content: q }] })
+    });
+  } catch { fail(502, 'The helper did not answer. Try again in a minute.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { console.error('ask', r.status, j?.error?.type); fail(502, 'The helper did not answer. Try again in a minute.'); }
+  return { answer: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim() || 'No answer came back. Try asking another way.' };
+});
+
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.mp4': 'video/mp4', '.jpg': 'image/jpeg' };
 const FILES = new Set(['index.html', 'style.css', 'app.js', 'tools.json', 'tour.mp4', 'tour.jpg']);
 const SAFE = {

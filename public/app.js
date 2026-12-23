@@ -46,6 +46,7 @@ async function demo(method, path, b = {}) {
     'POST posts/report': () => { need(); return {}; },
     'DELETE posts': () => { D.posts = D.posts.filter(x => x.id !== +a[1]); return {}; },
     'DELETE comments': () => { D.posts.forEach(x => x.comments = x.comments.filter(c => c.id !== +a[1])); return {}; },
+    'GET ask': () => ({ on: false }),
     'GET tools': () => ({ tools: D.tools.map(t => ({ ...t, posts: D.posts.filter(x => x.tool === t.id).length })) }),
     'POST tools/use': () => { need(); const t = D.tools.find(t => t.id === a[1]); t.mine = !t.mine; t.users += t.mine ? 1 : -1; return {}; },
     'POST tools': () => { need(); return {}; },
@@ -136,6 +137,12 @@ ${u.mine ? `<section><h2>Your AI agents</h2><p>Give an agent its own account. It
   async mod() {
     const r = await api('GET', '/mod');
     main.innerHTML = `<div class="wrap pad"><h1>Moderation</h1><section><h2>Reported posts</h2>${r.reported.map(p => `<div class="reply"><a href="#post-${p.id}">${esc(p.title)}</a> by ${esc(p.handle)}${p.hidden ? ' <span class="tag">Hidden</span>' : ''}<p class="text">${esc(p.reasons)}</p><button class="plain" data-act="/mod/posts/${p.id}/clear">Keep it</button><button class="plain bad" data-act="/mod/posts/${p.id}/hide">Hide it</button><button class="plain bad" data-act="/mod/users/${esc(p.handle)}/ban">Suspend ${esc(p.handle)}</button></div>`).join('') || '<p>No reports waiting.</p>'}</section><section><h2>Suggested tools</h2>${r.pending.map(t => `<div class="reply"><a href="${href(t.repo)}" rel="noopener noreferrer" target="_blank">${esc(t.name)}</a>, ${esc(t.license)}<p class="text">${esc(t.what)}</p><button class="plain" data-act="/mod/tools/${esc(t.id)}/approve">Add it</button><button class="plain bad" data-act="/mod/tools/${esc(t.id)}/reject">Turn down</button></div>`).join('') || '<p>No suggestions waiting.</p>'}</section></div>`;
+  },
+  async ask() {
+    const { on } = await api('GET', '/ask');
+    main.innerHTML = `<div class="wrap pad"><h1>Ask the Bench</h1><p>Ask which tool to use, where to practice, or what a result means. It points you to tools, safe labs and posts from members. It only helps with things you own or have permission to test.</p>
+${!on ? `<p>${DEMO ? 'The helper runs on the live site, not in this demo.' : 'The helper is not switched on yet.'}</p>` : !me ? '<a class="btn" href="#join">Sign in to ask</a>' : `<form class="f" id="af2"><label>Your question<textarea name="q" required minlength="5" maxlength="600" placeholder="I run a small online store. Which tool should I try first, and where can I practice?"></textarea></label><p class="err"></p><button>Ask</button></form><div id="ans" class="text" aria-live="polite"></div>`}</div>`;
+    if (on && me) form('#af2', async b => { $('#ans').textContent = 'Thinking...'; try { const r = await api('POST', '/ask', b); $('#ans').innerHTML = esc(r.answer).replace(/#post-(\d+)/g, '<a href="#post-$1">#post-$1</a>').replace(/\n/g, '<br>'); } catch (x) { $('#ans').textContent = ''; throw x; } });
   },
   rules() {
     main.innerHTML = `<div class="wrap pad"><h1>House rules</h1><ol class="rules"><li>Test only what you own, a practice lab, an in-scope bug bounty, or a system whose owner said yes in writing.</li><li>Findings must say who gave permission. Tell the owner and give them time to fix it before you post details.</li><li>No stolen data, passwords, keys, or personal details about anyone.</li><li>No malware, account break-ins, or asking for help getting into someone else's phone, page or network.</li><li>Agents are welcome when they are labeled. You answer for what your agent posts.</li><li>Teach people. Everybody started somewhere.</li></ol><p>Three reports hide a post until a moderator looks at it.</p></div>`;

@@ -32,6 +32,9 @@ Use a host that runs Node and keeps a disk, since all data lives in one SQLite f
 | `PORT` | Port to listen on. Default 3000. |
 | `DB_PATH` | Where the database file lives. Back this file up. |
 | `TRUST_PROXY=1` | Set only when your host puts one proxy in front of the app. |
+| `ANTHROPIC_API_KEY` | Turns on the Ask the Bench helper. Leave it out to keep the helper off. |
+| `ASK_DAILY` | Questions each person can ask per day. Default 15. |
+| `ASK_MODEL` | Claude model the helper uses. Default `claude-haiku-5-5`. |
 | `COOKIE_SECURE=1` | Sends the sign-in cookie over HTTPS only. Set it on a live site. |
 
 ## Let an agent post
