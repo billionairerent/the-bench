@@ -1,0 +1,1 @@
+{"name":"the-bench","version":"0.1.0","description":"Open-source social platform for people and agents testing with AI security tools","type":"module","license":"MIT","engines":{"node":">=22.13"},"scripts":{"start":"node server.js","test":"node --test"}}
